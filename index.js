@@ -7,7 +7,19 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const serviceAccount = require("./serviceAccountKey.json");
+// 🔐 تظبيط قراءة مفتاح الفايربيز بأمان (لو على فيرسيل يقرأ من الـ Env، لو لوكال يقرأ من الفايل)
+let serviceAccount;
+
+if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+  try {
+    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+  } catch (err) {
+    console.error("Error parsing FIREBASE_SERVICE_ACCOUNT env variable:", err);
+  }
+} else {
+  // لو شغال على جهازك هيقرأ الفايل المحلي عادي
+  serviceAccount = require("./serviceAccountKey.json");
+}
 
 initializeApp({
   credential: cert(serviceAccount)
@@ -29,11 +41,10 @@ app.get('/api/questions/:animeName', async (req, res) => {
       return res.status(404).json({ message: "الأنمي ده ملوش أسئلة حالياً!" });
     }
     
-    // الطريقة المباشرة لتحويل الدوكيومنتس لداتا كاملة
     const questions = snapshot.docs.map(doc => {
       return {
         id: doc.id,
-        ...doc.data() // هتحط كل الحقول (correct, options_ar, options_en...) أوتوماتيك
+        ...doc.data()
       };
     });
     
@@ -46,14 +57,15 @@ app.get('/api/questions/:animeName', async (req, res) => {
     res.json(gameQuestions);
     
   } catch (error) {
-    console.error(error);
+    console.error("Server Error: ", error);
     res.status(500).json({ error: "حصلت مشكلة في السيرفر!" });
   }
 });
 
-const PORT = 5000;
+// 🌐 جعل البورت ديناميكي عشان فيرسيل يقدر يرفعه بنجاح
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log("--------------------------------------------------");
-  console.log("🔥 السيرفر الجديد والنهائي شغال حالياً على بورت 5000 🔥");
+  console.log(`🔥 السيرفر شغال حالياً على بورت ${PORT} 🔥`);
   console.log("--------------------------------------------------");
 });
